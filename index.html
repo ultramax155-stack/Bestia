@@ -30,6 +30,24 @@ label{display:flex;justify-content:space-between;gap:8px;align-items:center;marg
 .card.dis{opacity:.4;filter:grayscale(.6)}.card[data-a]{cursor:pointer;box-shadow:0 3px 8px #0005}
 .card.sm{width:50px;height:72px}.card.sm b{font-size:1.15rem}.card.sm i{width:1.6rem;height:1.6rem}
 .w{color:var(--mut);text-align:center}.msg{font-size:.9rem;text-align:center;margin:6px 0}
+/* stile tavolo da poker */
+:root,:root:root{color-scheme:dark;--bg:#111a2b;--fg:#f2f4f8;--box:#1a2233;--mut:#a9b3c6;--bd:#33405a;--pri:#c01f2b;--prif:#fff;--red:#ff8a80}
+body{background:radial-gradient(circle at 50% 35%,#22385c,#0b101c 75%) fixed}
+.potbar{width:max-content;max-width:100%;margin:4px auto;padding:6px 24px;text-align:center;background:#fff;color:#333;border:3px solid #b9bec8;border-radius:8px;box-shadow:0 0 20px #fff5;font-weight:700}
+.potbar b{display:block;font-size:2rem;color:#c01f2b}.potbar small{display:block;color:#555}
+.arena{position:relative;height:min(520px,125vw);margin:6px 0}
+.felt{position:absolute;inset:9% 9%;border-radius:50%;background:radial-gradient(ellipse,#1c8a35,#0c5520);border:12px solid #16181d;box-shadow:0 0 0 2px #444a55,0 18px 30px #000a,inset 0 0 25px #0008}
+.trump,.pc,.seat{position:absolute;transform:translate(-50%,-50%);text-align:center}
+.trump{left:50%;top:50%}.trump small{display:block;color:#fff}.trump .card{margin:auto}
+.seat{width:86px;z-index:2}.sc{display:flex;justify-content:center;height:34px;overflow:hidden;margin-bottom:-4px}
+.back{width:22px;height:34px;margin:0 1px;border:2px solid #eee;border-radius:4px;background:#9e2a2f}
+.plate{position:relative;background:linear-gradient(#2b2f38,#07080b);border:1px solid #555d6b;border-radius:22px;padding:3px 6px;font-size:.78rem;line-height:1.25;color:#fff}
+.plate b,.plate small{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}.plate small{color:#a9b3c6}
+.seat.on .plate{border-color:#ffd54a;box-shadow:0 0 14px #ffd54a}
+.d{position:absolute;right:-4px;top:24px;width:20px;height:20px;border-radius:50%;background:#fff;color:#c01f2b;font:700 12px/20px system-ui}
+.card.xs{width:25px;height:34px;margin:0 1px;padding:1px;border-width:1px;border-radius:4px;justify-content:center}.card.xs b{font-size:.75rem}.card.xs i{width:.8rem;height:.8rem}.card.xs small{display:none}
+.played{display:flex;justify-content:center;gap:6px;flex-wrap:wrap;background:#0006;border-radius:12px;padding:8px}.played>div{text-align:center}.played small{display:block}
+.act{display:flex;gap:8px;margin:10px 0}.act button{flex:1;min-height:60px;font-size:1.2rem;font-weight:700;color:#fff;border-color:#e8525c;background:linear-gradient(#d42a37,#8d0f19)}
 </style></head><body><div id="app"></div>
 <script>
 /* ===== CONFIGURAZIONE FIREBASE: incolla qui i dati del tuo progetto ===== */
@@ -50,6 +68,7 @@ const SUITS=['Denari','Coppe','Spade','Bastoni'],SY=[
  `<svg viewBox="0 0 24 24" aria-hidden="true"><g stroke="#2c4aa8" stroke-linecap="round" fill="none"><path d="M3.5 3.5L18 18M20.5 3.5L6 18" stroke-width="2.4"/><path d="M12.5 17.5l4.5-4.5M11.5 17.5L7 13" stroke-width="2.4"/><path d="M18 18l2.5 2.5M6 18l-2.5 2.5" stroke-width="3"/></g></svg>`,
  `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20.5L14 10.5" stroke="#1b5e20" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="16.5" cy="7.5" rx="4.2" ry="6.2" transform="rotate(45 16.5 7.5)" fill="#2e7d32"/></svg>`],SC=['#b07a00','#c0392b','#2c4aa8','#2e7d32'];
 const POW={1:9,3:8,10:7,9:6,8:5,7:4,6:3,5:2,4:1,2:0};
+const eu=x=>(x/100).toLocaleString('it-IT',{minimumFractionDigits:2,maximumFractionDigits:2})+' €';
 const su=c=>c/10|0,rk=c=>c%10+1,pw=c=>POW[rk(c)];
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const card=(c,x='',at='')=>{const s=su(c),r=rk(c),l={1:'A'}[r]||r;
@@ -59,13 +78,13 @@ const card=(c,x='',at='')=>{const s=su(c),r=rk(c),l={1:'A'}[r]||r;
 const E={
  nm:(S,id)=>S.players.find(p=>p.id===id).name,
  actor(S){if(S.phase==='dich')return S.seq[S.cur];if(S.phase==='dott')return S.q[S.cur];if(S.phase==='gioco')return S.ord[S.trick.length];return null},
- init(players,T,dealerId){const S={players,T,bal:{},carry:0,best:[],n:0};players.forEach(p=>S.bal[p.id]=0);
+ init(players,T,dealerId,v){const S={players,T,v,bal:{},carry:0,best:[],n:0};players.forEach(p=>S.bal[p.id]=0);
   S.dealer=dealerId==null?Math.random()*players.length|0:players.findIndex(p=>p.id===dealerId);E.deal(S);return S},
  deal(S){const ids=S.players.map(p=>p.id),n=ids.length,d=S.dealer;
   S.deck=shuf([...Array(40).keys()]);S.brisc=S.deck.pop();S.pool=[];S.hands={};S.dec={};S.tricks={};S.trick=[];S.tnum=0;S.cur=0;S.ord=[];S.lastW=null;
   S.seq=ids.map((_,k)=>ids[(d+1+k)%n]);S.seq.forEach(i=>S.hands[i]=S.deck.splice(0,S.T));
   S.pot=S.carry+S.T;S.carry=0;S.bal[ids[d]]-=S.T;S.phase='dich';
-  S.msg=`${E.nm(S,ids[d])} dà le carte e versa ${S.T} al piatto. Briscola: ${SUITS[su(S.brisc)]}.`},
+  S.msg=`${E.nm(S,ids[d])} dà le carte e versa ${eu(S.T*S.v)} al piatto. Briscola: ${SUITS[su(S.brisc)]}.`},
  legal(h,tr,bs,tn){
   if(!tr.length){if(tn>0){const t=h.filter(c=>su(c)===bs);if(t.length)return t}else if(h.includes(bs*10))return[bs*10];return h}
   const l=su(tr[0].c),s=h.filter(c=>su(c)===l);if(s.length)return s;
@@ -77,13 +96,13 @@ const E={
  start(S){const pl=S.seq.filter(i=>S.dec[i]==='k'||S.dec[i]==='d');S.cur=0;
   const k=S.seq.filter(i=>S.dec[i]==='k');if(k.length===1){const j=pl.indexOf(k[0]);pl.push(...pl.splice(0,j))}
   S.ord=pl;pl.forEach(i=>S.tricks[i]=0);
-  if(pl.length<=1){if(pl[0]){S.best=[];S.bal[pl[0]]+=S.pot;S.msg=`${E.nm(S,pl[0])} gioca da solo e vince tutto il piatto (${S.pot}).`}
+  if(pl.length<=1){if(pl[0]){S.best=[];S.bal[pl[0]]+=S.pot;S.msg=`${E.nm(S,pl[0])} gioca da solo e vince tutto il piatto (${eu(S.pot*S.v)}).`}
    else{S.carry=S.pot;S.msg='Nessuno gioca: il piatto passa alla smazzata successiva.'}S.phase='fine';return}
   S.phase='gioco';S.msg=`Inizia ${E.nm(S,pl[0])}.`},
  settle(S){const sh=S.pot/S.T,o=[];S.best=S.ord.filter(i=>!S.tricks[i]);
   S.ord.forEach(i=>{const t=S.tricks[i],n=E.nm(S,i);S.bal[i]+=t*sh;
-   if(!t){S.bal[i]-=S.pot;S.carry+=S.pot;o.push(`${n} va in BESTIA (−${S.pot})`)}else o.push(`${n}: ${t} prese (+${t*sh})`)});
-  S.phase='fine';S.msg=o.join(' · ')+(S.carry?`. Il piatto successivo parte da ${S.carry}.`:'')},
+   if(!t){S.bal[i]-=S.pot;S.carry+=S.pot;o.push(`${n} va in BESTIA (−${eu(S.pot*S.v)})`)}else o.push(`${n}: ${t} prese (+${eu(t*sh*S.v)})`)});
+  S.phase='fine';S.msg=o.join(' · ')+(S.carry?`. Il piatto successivo parte da ${eu(S.carry*S.v)}.`:'')},
  step(S,a){const r=E.apply(S,a);if(!r)S.n++;return r},
  apply(S,a){const id=a.id,P=S.phase,n=S.seq.length,nm=E.nm.bind(null,S);
   if(a.t==='next'){
@@ -96,7 +115,7 @@ const E={
    if(a.t==='k')S.dec[id]='k';
    else if(a.t==='p')S.dec[id]='p';else return'x';
    S.msg=`${nm(id)} ${a.t==='k'?'bussa':'passa'}.`;S.cur++;if(S.cur>=n){if(Object.values(S.dec).includes('k')){S.phase='dichfine';S.msg+=' Dichiarazioni concluse.'}
-    else{S.carry=S.pot;S.ord=[];S.phase='fine';S.msg=`Nessuno bussa: il piatto (${S.pot}) si aggiunge alla puntata del prossimo cartaro.`}}return}
+    else{S.carry=S.pot;S.ord=[];S.phase='fine';S.msg=`Nessuno bussa: il piatto (${eu(S.pot*S.v)}) si aggiunge alla puntata del prossimo cartaro.`}}return}
   if(P==='dott'){
    if(a.t==='y'){if(S.deck.length+S.pool.length<S.T)return'Carte insufficienti';
     if(S.deck.length<S.T){S.deck=shuf(S.deck.concat(S.pool));S.pool=[]}
@@ -110,15 +129,14 @@ const E={
    const bs=su(S.brisc),l=su(S.trick[0].c),tr=S.trick.filter(x=>su(x.c)===bs),cd=tr.length?tr:S.trick.filter(x=>su(x.c)===l);
    const w=cd.reduce((x,y)=>pw(y.c)>pw(x.c)?y:x).id;S.tricks[w]++;S.lastW=w;S.phase='presa';S.msg=`${nm(w)} vince la presa.`;return}
   return'x'},
- pub:S=>({phase:S.phase,players:S.players,dealer:S.players[S.dealer].id,pot:S.pot,carry:S.carry,bal:S.bal,brisc:S.brisc,dec:S.dec,
+ pub:S=>({v:S.v,phase:S.phase,players:S.players,dealer:S.players[S.dealer].id,pot:S.pot,carry:S.carry,bal:S.bal,brisc:S.brisc,dec:S.dec,
   actor:E.actor(S),trick:S.trick,tricks:S.tricks,tnum:S.tnum,T:S.T,msg:S.msg,lastW:S.lastW,ord:S.ord,cur:S.cur,pool:S.deck.length+S.pool.length,n:S.n})
 };
 
 /* ================= STATO APP ================= */
 let scr='home',mode='',L=null,rev=-1,FBOK=false,db,auth,unsub=[],err='';
-const G={uid:null,name:localStorage.bn||'',code:'',room:null,hand:[],isHost:false,S:null,done:new Set(),cfg:{T:3,dealer:'r'}};
-const LS={names:['','',''],T:3,dealer:'r'};
-const maxT=n=>n*4+1<=40?[3,4]:[3];
+const G={uid:null,name:localStorage.bn||'',code:'',room:null,hand:[],isHost:false,S:null,done:new Set(),cfg:{v:20,dealer:'r'}};
+const LS={names:['','',''],v:20,dealer:'r'};
 
 /* ================= SCHERMATE ================= */
 const home=()=>`<h1>🃏 Bestia</h1><div class=box><h2>Come vuoi giocare?</h2>
@@ -126,12 +144,12 @@ const home=()=>`<h1>🃏 Bestia</h1><div class=box><h2>Come vuoi giocare?</h2>
 <div class=row><button class=pri data-a=onl ${FBOK?'':'disabled'}>Online con una stanza</button></div>
 ${FBOK?'':'<small class=err>Online non disponibile: configurazione Firebase mancante o connessione assente. La modalità locale funziona.<br>Dettaglio: '+esc(G.fbErr||'in caricamento…')+'</small>'}</div>
 <small>Regole: 40 carte, 3 carte a testa, briscola, obbligo di rispondere al seme e di tagliare. Chi gioca e non fa prese va in bestia.</small>`;
-const tSel=(n,v,id)=>`<label>Carte iniziali<select id=${id}>${maxT(n).map(t=>`<option ${t==v?'selected':''}>${t}</option>`).join('')}</select></label>`;
+const vSel=v=>`<label>Valore presa<select id=V>${Array.from({length:19},(_,i)=>20+i*10).map(c=>`<option value=${c} ${c==v?'selected':''}>${eu(c)}</option>`).join('')}</select></label>`;
 const lsetup=()=>{const n=LS.names.length;return `<h1>Partita locale</h1><div class=box>
 ${LS.names.map((x,i)=>`<div class=row><span>${i+1}</span><input data-k=n data-i=${i} value="${esc(x)}" placeholder="Giocatore ${i+1}" maxlength=14>
 <button data-a=up data-i=${i}>↑</button><button data-a=dn data-i=${i}>↓</button><button data-a=del data-i=${i} ${n<=2?'disabled':''}>✕</button></div>`).join('')}
 <div class=row><button data-a=add ${n>=10?'disabled':''}>+ Giocatore</button></div><small>L'ordine è quello dei posti (senso antiorario). Max 10 giocatori.</small>
-${tSel(n,LS.T,'T')}
+${vSel(LS.v)}
 <label>Cartaro (mazziere)<select id=dealer><option value=r>Estrazione casuale</option>${LS.names.map((x,i)=>`<option value=${i} ${LS.dealer==i?'selected':''}>${esc(x||'Giocatore '+(i+1))}</option>`).join('')}</select></label>
 <div class=row><button class=pri data-a=startL>Inizia</button><button data-a=home>Indietro</button></div></div>`};
 const oentry=()=>`<h1>Online</h1><div class=box>
@@ -145,32 +163,41 @@ const lobby=()=>{const r=G.room,h=G.isHost,pl=r.players,link=location.origin+loc
 <a href="${wa}" target=_blank rel=noopener><button class=wa style="width:100%">Condividi invito su WhatsApp</button></a></div>
 <div class=box><b>Giocatori (${pl.length}/10)</b>${pl.map((p,i)=>`<div class=row><span style="flex:1">${i+1}. ${esc(p.name)}${p.id===r.host?' 👑':''}${p.id===G.uid?' (tu)':''}</span>
 ${h?`<button data-a=up data-i=${i}>↑</button><button data-a=dn data-i=${i}>↓</button>`:''}</div>`).join('')}</div>
-${h?`<div class=box>${tSel(pl.length,G.cfg.T,'T')}<label>Cartaro<select id=dealer><option value=r>Estrazione casuale</option>${pl.map(p=>`<option value="${p.id}" ${G.cfg.dealer===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
+${h?`<div class=box>${vSel(G.cfg.v)}<label>Cartaro<select id=dealer><option value=r>Estrazione casuale</option>${pl.map(p=>`<option value="${p.id}" ${G.cfg.dealer===p.id?'selected':''}>${esc(p.name)}</option>`).join('')}</select></label>
 <button class=pri style="width:100%" data-a=startO ${pl.length<2?'disabled':''}>Avvia la partita</button>${pl.length<2?'<small>Servono almeno 2 giocatori.</small>':''}</div>`
  :'<p class=w>In attesa che l\'host avvii la partita…</p>'}<p class=err>${esc(err)}</p><button data-a=leave>Esci</button>`};
 const gate=id=>`<div class=gate><h2>Passa il dispositivo a</h2><div class=big>${esc(E.nm(L,id))}</div><button class=pri data-a=reveal>Mostra le carte</button></div>`;
+let vw=null;
 function game(p,hand,me,host){
- const nm=id=>esc((p.players.find(x=>x.id===id)||{}).name||'?'),pg=['gioco','presa','fine'].includes(p.phase);
+ const nm=id=>esc((p.players.find(x=>x.id===id)||{}).name||'?'),np=p.players.length,pg=['gioco','presa','fine'].includes(p.phase);
  const st=id=>pg?(p.ord.includes(id)?`prese ${p.tricks[id]||0}`:'fuori'):({k:'bussa',p:p.phase==='dott'?'attende':'passa',d:'dottore',s:'fuori'}[p.dec[id]]||'');
- const my=me&&p.actor===me;
- const lg=my&&p.phase==='gioco'?E.legal(hand,p.trick,su(p.brisc),p.tnum):[];
+ const my=me&&p.actor===me,lg=my&&p.phase==='gioco'?E.legal(hand,p.trick,su(p.brisc),p.tnum):[];
+ /* chi sta in basso: tu (online) o chi ha in mano il dispositivo (locale) */
+ if(me)vw=me;const base=Math.max(0,p.players.findIndex(x=>x.id===vw));
+ const pos=(k,f)=>{const a=2*Math.PI*k/np;return `left:${50+39*f*Math.sin(a)}%;top:${50+40*f*Math.cos(a)}%`};
+ const left=id=>p.phase==='fine'||p.dec[id]==='s'||(pg&&!p.ord.includes(id))?0:p.T-(pg?p.tnum+(p.trick.some(t=>t.id===id)?1:0):0);
+ const seats=p.players.map((x,i)=>{const k=(i-base+np)%np,mine=x.id===vw&&hand.length,
+   cards=mine?hand.map(c=>card(c,'xs')).join(''):'<span class=back></span>'.repeat(Math.max(0,left(x.id)));
+  return `<div class="seat ${p.actor===x.id?'on':''}" style="${pos(k,1)}"><div class=sc>${cards}</div><div class=plate><b>${esc(x.name)}</b>${p.bal[x.id]>0?'+':''}${eu(p.bal[x.id]*p.v)}<small>${st(x.id)}</small></div>${p.dealer===x.id?'<i class=d title=Cartaro>C</i>':''}</div>`}).join('');
+ const played=p.trick.map(t=>{const k=(p.players.findIndex(x=>x.id===t.id)-base+np)%np;return `<div class=pc style="${pos(k,.54)}">${card(t.c,'sm')}</div>`}).join('');
  let a='';
- if(p.phase==='dich')a=my?`<div class=row><button class=pri data-a=do data-t=k>Busso</button><button data-a=do data-t=p>Passo</button></div>`:`<p class=w>${nm(p.actor)} sta dichiarando…</p>`;
- else if(p.phase==='dott')a=my?`<div class=row><button class=pri data-a=do data-t=y ${p.pool<p.T?'disabled':''}>Cambia le carte</button><button data-a=do data-t=n>Resta fuori</button></div>${p.pool<p.T?'<small>Carte insufficienti nel mazzo.</small>':''}`:`<p class=w>${nm(p.actor)} decide se cambiare le carte…</p>`;
+ if(p.phase==='dich')a=my?`<div class=act><button data-a=do data-t=p>Passo</button><button data-a=do data-t=k>Busso</button></div>`:`<p class=w>${nm(p.actor)} sta dichiarando…</p>`;
+ else if(p.phase==='dott')a=my?`<div class=act><button data-a=do data-t=n>Resta fuori</button><button data-a=do data-t=y ${p.pool<p.T?'disabled':''}>Cambia le carte</button></div>`:`<p class=w>${nm(p.actor)} decide se cambiare le carte…</p>`;
  else if(p.phase==='gioco')a=my?'<p class=w><b>Tocca a te: scegli una carta</b></p>':`<p class=w>Tocca a ${nm(p.actor)}…</p>`;
  else{const lab={dichfine:'Inizia il gioco',presa:'Continua',fine:'Turno successivo'}[p.phase];
-  a=host?`<div class=row><button class=pri data-a=next>${lab}</button></div>`:`<p class=w>In attesa che l'host prema "${lab}"…</p>`}
- return `<div class=top><div>Piatto <b>${p.pot}</b>${p.carry?`<br><small>bestia in corso ${p.carry}</small>`:''}</div><div style="text-align:center">${card(p.brisc,'sm')}<small>Briscola</small></div><div style="text-align:right"><small>Mazziere</small><br><b>${nm(p.dealer)}</b></div></div>
-<div class=pl style="margin-top:10px">${p.players.map(x=>`<div class="p ${p.actor===x.id?'on':''}"><b>${esc(x.name)}${x.id===me&&mode==='online'?' (tu)':''}</b>saldo ${p.bal[x.id]>0?'+':''}${p.bal[x.id]}<br><small>${st(x.id)}</small></div>`).join('')}</div>
-<div class=table>${p.trick.length?p.trick.map(x=>`<div class=tc>${card(x.c,'sm')}<small>${nm(x.id)}</small></div>`).join(''):'<small style="color:#e6efe8">Il tavolo è vuoto</small>'}</div>
-<div class=msg>${esc(p.msg||'')}</div>${a}
+  a=host?`<div class=act><button data-a=next>${lab}</button></div>`:`<p class=w>In attesa che l'host prema "${lab}"…</p>`}
+ return `<div class=potbar>Piatto <b>${eu(p.pot*p.v)}</b>${p.carry?`<small>Bestia in corso ${eu(p.carry*p.v)}</small>`:''}</div>
+<div class=arena><div class=felt></div><div class=trump>${card(p.brisc,'sm')}<small>Briscola</small></div>${played}${seats}</div>
+<div class=msg>${esc(p.msg||'')}</div>
+${p.trick.length?`<div class=played>${p.trick.map(t=>`<div>${card(t.c)}<small>${nm(t.id)}</small></div>`).join('')}</div>`:''}
 <div class=hand>${hand.map(c=>lg.includes(c)?card(c,'','data-a=play'):card(c,my&&p.phase==='gioco'?'dis':'')).join('')}</div>
+${a}
 ${mode==='online'?'<button data-a=leave>Esci dalla stanza</button>':'<button data-a=home>Termina partita</button>'}`}
 function render(){let h;
  if(scr==='home')h=home();else if(scr==='lsetup')h=lsetup();else if(scr==='oentry')h=oentry();
  else if(scr==='lobby'&&G.room)h=lobby();
  else if(scr==='game'){
-  if(mode==='local'){const p=E.pub(L),a=p.actor;if(a&&rev!==L.n)h=gate(a);else h=game(p,a?L.hands[a]:[],a,true)}
+  if(mode==='local'){const p=E.pub(L),a=p.actor;if(a)vw=a;if(a&&rev!==L.n)h=gate(a);else h=game(p,a?L.hands[a]:[],a,true)}
   else if(G.room&&G.room.pub)h=game(G.room.pub,G.hand,G.uid,G.isHost);else h='<p class=w>Caricamento…</p>'}
  else h='<p class=w>Caricamento…</p>';
  app.innerHTML=h}
@@ -210,7 +237,7 @@ function send(t,v){
 const mv=(arr,i,d)=>{const j=i+d;if(j<0||j>=arr.length)return arr;[arr[i],arr[j]]=[arr[j],arr[i]];return arr};
 app.oninput=e=>{const t=e.target;if(t.dataset.k==='n')LS.names[+t.dataset.i]=t.value};
 app.onchange=e=>{const t=e.target;
- if(t.id==='T'){(scr==='lsetup'?LS:G.cfg).T=+t.value}
+ if(t.id==='V'){(scr==='lsetup'?LS:G.cfg).v=+t.value}
  else if(t.id==='dealer'){(scr==='lsetup'?LS:G.cfg).dealer=t.value}
  else if(t.dataset.k==='n')render()};
 app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)return;const a=b.dataset.a,i=+b.dataset.i;
@@ -222,15 +249,14 @@ app.onclick=async e=>{const b=e.target.closest('[data-a]');if(!b||b.disabled)ret
  else if(a==='del'){LS.names.splice(i,1);LS.dealer='r'}
  else if(a==='up'||a==='dn'){const d=a==='up'?-1:1;
   if(scr==='lsetup'){mv(LS.names,i,d)}else if(G.isHost){const pl=[...G.room.players];mv(pl,i,d);await R().update({players:pl});return}}
- else if(a==='startL'){if(LS.T==4&&LS.names.length>9)LS.T=3;
-  const pl=LS.names.map((x,k)=>({id:'p'+k,name:x.trim()||'Giocatore '+(k+1)}));
-  L=E.init(pl,LS.T,LS.dealer==='r'?null:'p'+LS.dealer);mode='local';rev=-1;scr='game'}
+ else if(a==='startL'){const pl=LS.names.map((x,k)=>({id:'p'+k,name:x.trim()||'Giocatore '+(k+1)}));
+  L=E.init(pl,3,LS.dealer==='r'?null:'p'+LS.dealer,LS.v);mode='local';rev=-1;scr='game'}
  else if(a==='reveal')rev=L.n;
  else if(a==='create'||a==='join'){const nm=$('#name').value.trim(),cd=$('#code').value.trim().toUpperCase();
   if(!nm){err='Inserisci il tuo nome';render();return}G.name=nm;localStorage.bn=nm;err='';
   if(a==='create')await create(nm);else{if(cd.length!==5){err='Il codice ha 5 lettere';render();return}await join(cd,nm)}return}
- else if(a==='startO'){if(G.room.players.length<2)return;const pl=G.room.players,T=maxT(pl.length).includes(+G.cfg.T)?+G.cfg.T:3;
-  G.S=E.init(pl,T,G.cfg.dealer==='r'||!pl.some(p=>p.id===G.cfg.dealer)?null:G.cfg.dealer);await publish();return}
+ else if(a==='startO'){if(G.room.players.length<2)return;const pl=G.room.players;
+  G.S=E.init(pl,3,G.cfg.dealer==='r'||!pl.some(p=>p.id===G.cfg.dealer)?null:G.cfg.dealer,G.cfg.v);await publish();return}
  else if(a==='leave')return leave();
  else if(a==='do')return send(b.dataset.t);
  else if(a==='play')return send('c',+b.dataset.c);
