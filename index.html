@@ -52,14 +52,14 @@ const SUITS=['Denari','Coppe','Spade','Bastoni'],SY=[
 const POW={1:9,3:8,10:7,9:6,8:5,7:4,6:3,5:2,4:1,2:0};
 const su=c=>c/10|0,rk=c=>c%10+1,pw=c=>POW[rk(c)];
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
-const card=(c,x='',at='')=>{const s=su(c),r=rk(c),l={1:'A',8:'F',9:'C',10:'R'}[r]||r;
+const card=(c,x='',at='')=>{const s=su(c),r=rk(c),l={1:'A'}[r]||r;
  return `<div class="card ${x}" ${at} data-c="${c}" style="--k:${SC[s]}"><b>${l}</b><i>${SY[s]}</i><small>${SUITS[s]}</small></div>`};
 
 /* ================= MOTORE DI GIOCO (puro, usato da locale e host online) ================= */
 const E={
  nm:(S,id)=>S.players.find(p=>p.id===id).name,
- actor(S){if(S.phase==='dich'||S.phase==='dott')return S.seq[S.cur];if(S.phase==='gioco')return S.ord[S.trick.length];return null},
- init(players,T,dealerId){const S={players,T,bal:{},carry:0,n:0};players.forEach(p=>S.bal[p.id]=0);
+ actor(S){if(S.phase==='dich')return S.seq[S.cur];if(S.phase==='dott')return S.q[S.cur];if(S.phase==='gioco')return S.ord[S.trick.length];return null},
+ init(players,T,dealerId){const S={players,T,bal:{},carry:0,best:[],n:0};players.forEach(p=>S.bal[p.id]=0);
   S.dealer=dealerId==null?Math.random()*players.length|0:players.findIndex(p=>p.id===dealerId);E.deal(S);return S},
  deal(S){const ids=S.players.map(p=>p.id),n=ids.length,d=S.dealer;
   S.deck=shuf([...Array(40).keys()]);S.brisc=S.deck.pop();S.pool=[];S.hands={};S.dec={};S.tricks={};S.trick=[];S.tnum=0;S.cur=0;S.ord=[];S.lastW=null;
@@ -70,27 +70,33 @@ const E={
   if(!tr.length){if(tn>0){const t=h.filter(c=>su(c)===bs);if(t.length)return t}else if(h.includes(bs*10))return[bs*10];return h}
   const l=su(tr[0].c),s=h.filter(c=>su(c)===l);if(s.length)return s;
   const t=h.filter(c=>su(c)===bs);return t.length?t:h},
- nd(S){while(S.cur<S.seq.length&&S.dec[S.seq[S.cur]]!=='p')S.cur++;if(S.cur>=S.seq.length)E.start(S)},
- start(S){const pl=S.seq.filter(i=>S.dec[i]==='k'||S.dec[i]==='d');S.cur=0;S.ord=pl;pl.forEach(i=>S.tricks[i]=0);
-  if(pl.length<=1){if(pl[0]){S.bal[pl[0]]+=S.pot;S.msg=`${E.nm(S,pl[0])} gioca da solo e vince tutto il piatto (${S.pot}).`}
+ nd(S){if(S.cur>=S.q.length)E.start(S)},
+ /* chi può prendere il rischio: con un solo bussante, prima chi era andato in bestia */
+ queue(S){const q=S.seq.filter(i=>S.dec[i]==='p');if(S.seq.filter(i=>S.dec[i]==='k').length!==1)return q;
+  const b=S.best||[];return[...q.filter(i=>b.includes(i)),...q.filter(i=>!b.includes(i))]},
+ start(S){const pl=S.seq.filter(i=>S.dec[i]==='k'||S.dec[i]==='d');S.cur=0;
+  const k=S.seq.filter(i=>S.dec[i]==='k');if(k.length===1){const j=pl.indexOf(k[0]);pl.push(...pl.splice(0,j))}
+  S.ord=pl;pl.forEach(i=>S.tricks[i]=0);
+  if(pl.length<=1){if(pl[0]){S.best=[];S.bal[pl[0]]+=S.pot;S.msg=`${E.nm(S,pl[0])} gioca da solo e vince tutto il piatto (${S.pot}).`}
    else{S.carry=S.pot;S.msg='Nessuno gioca: il piatto passa alla smazzata successiva.'}S.phase='fine';return}
   S.phase='gioco';S.msg=`Inizia ${E.nm(S,pl[0])}.`},
- settle(S){const sh=S.pot/S.T,o=[];
+ settle(S){const sh=S.pot/S.T,o=[];S.best=S.ord.filter(i=>!S.tricks[i]);
   S.ord.forEach(i=>{const t=S.tricks[i],n=E.nm(S,i);S.bal[i]+=t*sh;
    if(!t){S.bal[i]-=S.pot;S.carry+=S.pot;o.push(`${n} va in BESTIA (−${S.pot})`)}else o.push(`${n}: ${t} prese (+${t*sh})`)});
   S.phase='fine';S.msg=o.join(' · ')+(S.carry?`. Il piatto successivo parte da ${S.carry}.`:'')},
  step(S,a){const r=E.apply(S,a);if(!r)S.n++;return r},
  apply(S,a){const id=a.id,P=S.phase,n=S.seq.length,nm=E.nm.bind(null,S);
   if(a.t==='next'){
-   if(P==='dichfine'){S.cur=0;S.phase='dott';E.nd(S)}
+   if(P==='dichfine'){S.q=E.queue(S);S.cur=0;S.phase='dott';E.nd(S)}
    else if(P==='presa'){const w=S.lastW;S.tnum++;
     if(S.tnum>=S.T)E.settle(S);else{const i=S.ord.indexOf(w);S.ord=[...S.ord.slice(i),...S.ord.slice(0,i)];S.trick=[];S.phase='gioco';S.msg=`Tocca a ${nm(w)}.`}}
    else if(P==='fine'){S.dealer=(S.dealer+1)%n;E.deal(S)}else return'x';return}
   if(id!==E.actor(S))return'x';
   if(P==='dich'){
    if(a.t==='k')S.dec[id]='k';
-   else if(a.t==='p'){if(S.cur===n-1&&!Object.values(S.dec).includes('k'))return'Sei l\'ultimo: devi bussare';S.dec[id]='p'}else return'x';
-   S.msg=`${nm(id)} ${a.t==='k'?'bussa':'passa'}.`;S.cur++;if(S.cur>=n){S.phase='dichfine';S.msg+=' Dichiarazioni concluse.'}return}
+   else if(a.t==='p')S.dec[id]='p';else return'x';
+   S.msg=`${nm(id)} ${a.t==='k'?'bussa':'passa'}.`;S.cur++;if(S.cur>=n){if(Object.values(S.dec).includes('k')){S.phase='dichfine';S.msg+=' Dichiarazioni concluse.'}
+    else{S.carry=S.pot;S.ord=[];S.phase='fine';S.msg=`Nessuno bussa: il piatto (${S.pot}) si aggiunge alla puntata del prossimo cartaro.`}}return}
   if(P==='dott'){
    if(a.t==='y'){if(S.deck.length+S.pool.length<S.T)return'Carte insufficienti';
     if(S.deck.length<S.T){S.deck=shuf(S.deck.concat(S.pool));S.pool=[]}
@@ -134,7 +140,7 @@ const oentry=()=>`<h1>Online</h1><div class=box>
 <div class=row><input id=code placeholder="Codice stanza" maxlength=5 value="${esc((location.hash||'').slice(1).toUpperCase().replace(/[^A-Z]/g,'').slice(0,5))}" style="text-transform:uppercase"><button class=pri data-a=join>Entra</button></div>
 <p class=err>${esc(err)}</p><button data-a=home>Indietro</button></div>`;
 const lobby=()=>{const r=G.room,h=G.isHost,pl=r.players,link=location.origin+location.pathname+'#'+G.code;
- const wa='https://wa.me/?text='+encodeURIComponent(`Gioca con me a Prediction Game! Entra nella mia stanza (codice ${G.code}): ${link}`);
+ const wa='https://wa.me/?text='+encodeURIComponent(`Gioca con me a Bestia! Entra nella mia stanza (codice ${G.code}): ${link}`);
  return `<h1>Sala d'attesa</h1><div class=box style="text-align:center"><small>Codice stanza</small><div class=code>${G.code}</div>
 <a href="${wa}" target=_blank rel=noopener><button class=wa style="width:100%">Condividi invito su WhatsApp</button></a></div>
 <div class=box><b>Giocatori (${pl.length}/10)</b>${pl.map((p,i)=>`<div class=row><span style="flex:1">${i+1}. ${esc(p.name)}${p.id===r.host?' 👑':''}${p.id===G.uid?' (tu)':''}</span>
@@ -144,12 +150,12 @@ ${h?`<div class=box>${tSel(pl.length,G.cfg.T,'T')}<label>Cartaro<select id=deale
  :'<p class=w>In attesa che l\'host avvii la partita…</p>'}<p class=err>${esc(err)}</p><button data-a=leave>Esci</button>`};
 const gate=id=>`<div class=gate><h2>Passa il dispositivo a</h2><div class=big>${esc(E.nm(L,id))}</div><button class=pri data-a=reveal>Mostra le carte</button></div>`;
 function game(p,hand,me,host){
- const nm=id=>esc((p.players.find(x=>x.id===id)||{}).name||'?'),np=p.players.length,pg=['gioco','presa','fine'].includes(p.phase);
+ const nm=id=>esc((p.players.find(x=>x.id===id)||{}).name||'?'),pg=['gioco','presa','fine'].includes(p.phase);
  const st=id=>pg?(p.ord.includes(id)?`prese ${p.tricks[id]||0}`:'fuori'):({k:'bussa',p:p.phase==='dott'?'attende':'passa',d:'dottore',s:'fuori'}[p.dec[id]]||'');
- const forced=p.phase==='dich'&&p.cur===np-1&&!Object.values(p.dec).includes('k'),my=me&&p.actor===me;
+ const my=me&&p.actor===me;
  const lg=my&&p.phase==='gioco'?E.legal(hand,p.trick,su(p.brisc),p.tnum):[];
  let a='';
- if(p.phase==='dich')a=my?`<div class=row><button class=pri data-a=do data-t=k>Busso</button><button data-a=do data-t=p ${forced?'disabled':''}>Passo</button></div>${forced?'<small>Sei l\'ultimo e nessuno ha bussato: devi bussare.</small>':''}`:`<p class=w>${nm(p.actor)} sta dichiarando…</p>`;
+ if(p.phase==='dich')a=my?`<div class=row><button class=pri data-a=do data-t=k>Busso</button><button data-a=do data-t=p>Passo</button></div>`:`<p class=w>${nm(p.actor)} sta dichiarando…</p>`;
  else if(p.phase==='dott')a=my?`<div class=row><button class=pri data-a=do data-t=y ${p.pool<p.T?'disabled':''}>Cambia le carte</button><button data-a=do data-t=n>Resta fuori</button></div>${p.pool<p.T?'<small>Carte insufficienti nel mazzo.</small>':''}`:`<p class=w>${nm(p.actor)} decide se cambiare le carte…</p>`;
  else if(p.phase==='gioco')a=my?'<p class=w><b>Tocca a te: scegli una carta</b></p>':`<p class=w>Tocca a ${nm(p.actor)}…</p>`;
  else{const lab={dichfine:'Inizia il gioco',presa:'Continua',fine:'Turno successivo'}[p.phase];
